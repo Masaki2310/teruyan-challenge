@@ -46,6 +46,51 @@
     border: 1px solid var(--border);
   }
   .hud span b { color: var(--accent); }
+  .fs-btn {
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .fs-exit {
+    display: none;
+    position: absolute;
+    top: max(10px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+    z-index: 30;
+    background: rgba(15, 23, 42, 0.72);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.28);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  body.is-fs { overflow: hidden; padding-bottom: 0; }
+  body.is-fs .game-box {
+    position: fixed;
+    inset: 0;
+    z-index: 9000;
+    border-radius: 0;
+    border: none;
+    background: #0284c7;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  body.is-fs canvas {
+    width: 100%;
+    height: 100%;
+    max-width: 100vw;
+    max-height: 100dvh;
+    object-fit: contain;
+  }
+  body.is-fs .fs-exit { display: block; }
   .char-row {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -203,6 +248,7 @@
       <span id="weatherBadge">☀️ 晴れ</span>
       <span>SCORE <b id="scoreVal">0</b></span>
       <span>BEST <b id="bestVal">0</b></span>
+      <button class="fs-btn" onclick="toggleFs()">⛶ 全画面</button>
     </div>
   </header>
 
@@ -215,6 +261,7 @@
   <div class="trait" id="charTrait">☀️ てるやん：バランス型（太陽チャームで +80点！）</div>
 
   <div class="game-box" id="gameBox">
+    <button class="fs-exit" onclick="toggleFs()">✕ 戻す</button>
     <canvas id="cv" width="760" height="420"></canvas>
     <div class="overlay" id="overlay">
       <h2 id="ovTitle">エンドレス・水上アスレチック！</h2>
@@ -331,6 +378,16 @@ function beep(freq, dur) {
     o.connect(g); g.connect(window._ac.destination);
     o.start(); o.stop(window._ac.currentTime + dur);
   } catch (e) {}
+}
+
+function toggleFs() {
+  const on = document.body.classList.toggle("is-fs");
+  const el = document.documentElement;
+  if (on) {
+    if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  } else {
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+  }
 }
 
 function pickChar(id, btn) {

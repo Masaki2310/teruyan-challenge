@@ -576,18 +576,18 @@ function update() {
     if (d.x > W) d.x = 0;
   });
 
-  if (curW === "thunder" && frame % 165 === 0) {
-    bolts.push({ x: player.x + 150 + Math.random() * 140, warn: 65, strike: 16 });
+  if (curW === "thunder" && frame % 150 === 0) {
+    bolts.push({ x: W - 40 + Math.random() * 80, warn: 55, strike: 14 });
   }
   for (let i = bolts.length - 1; i >= 0; i--) {
     const b = bolts[i];
-    b.x -= spd * 0.4;
+    b.x -= spd;
     if (b.warn > 0) {
       b.warn--;
-      if (b.warn === 0) { flashAlpha = 0.55; beep(180, 0.15); }
+      if (b.warn === 0) { flashAlpha = 0.45; beep(180, 0.14); }
     } else {
       b.strike--;
-      if (Math.abs((player.x + player.w/2) - b.x) < 20) {
+      if (Math.abs((player.x + player.w/2) - b.x) < 14) {
         gameOver("落雷に当たった！");
         return;
       }

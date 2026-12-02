@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>てるやんチャレンジ｜エンドレス水上アスレチック</title>
+<meta name="robots" content="noindex, nofollow">
+<meta property="og:title" content="てるやんチャレンジ">
+<meta property="og:description" content="てるやん・あめやん・はれやん・すまやんで海の上をどこまで走れるか挑戦！天気変化やたけしも登場！">
+<meta property="og:type" content="website">
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --border: #334155;
+    --accent: #fbbf24;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  }
+  .wrap { max-width: 820px; margin: 0 auto; padding: 12px; }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  h1 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 6px; }
+  .hud {
+    display: flex;
+    gap: 10px;
+    font-size: 12px;
+    font-weight: 800;
+    background: var(--card);
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+  }
+  .hud span b { color: var(--accent); }
+  .char-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin-bottom: 6px;
+    transition: opacity 0.2s;
+  }
+  .char-row.locked {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+  .char-btn {
+    border: 2px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 5px 4px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+  .char-btn img { width: 22px; height: 22px; object-fit: contain; }
+  .char-btn.active {
+    border-color: var(--accent);
+    background: #422006;
+  }
+  .trait {
+    text-align: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+  .game-box {
+    position: relative;
+    background: #38bdf8;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 2px solid var(--border);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    touch-action: manipulation;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    touch-action: none;
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.74);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    text-align: center;
+    padding: 18px;
+  }
+  .overlay.hidden { display: none; }
+  .overlay h2 { margin: 0 0 6px; font-size: 22px; }
+  .overlay p { margin: 0 0 14px; font-size: 13px; color: #cbd5e1; max-width: 340px; }
+  .btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+  }
+  .play-btn {
+    background: var(--accent);
+    color: #111;
+    border: none;
+    padding: 12px 28px;
+    font-size: 16px;
+    font-weight: 800;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .share-btn {
+    background: #000;
+    color: #fff;
+    border: 1px solid #475569;
+    padding: 12px 22px;
+    font-size: 14px;
+    font-weight: 800;
+    border-radius: 999px;
+    cursor: pointer;
+    display: none;
+  }
+  .share-btn.show { display: inline-block; }
+  .hint {
+    text-align: center;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+  .gate {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: #0f172a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .gate.hidden { display: none; }
+  .gate-card {
+    width: 100%;
+    max-width: 340px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 24px 20px;
+    text-align: center;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+  }
+  .gate-card h2 { margin: 0 0 8px; font-size: 20px; }
+  .gate-card p { margin: 0 0 16px; font-size: 13px; color: var(--muted); }
+  .gate-input {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #0f172a;
+    color: #fff;
+    font-size: 15px;
+    text-align: center;
+    margin-bottom: 10px;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .gate-err { color: #f87171; font-size: 12px; min-height: 18px; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<div class="gate" id="gate">
+  <div class="gate-card">
+    <h2>🔒 あいことば</h2>
+    <p>身内限定公開中です。合言葉を入力してください。</p>
+    <input class="gate-input" id="gateInput" type="text" placeholder="合言葉を入力" autocomplete="off">
+    <div class="gate-err" id="gateErr"></div>
+    <button class="play-btn" style="width:100%" onclick="checkGate()">入る</button>
+  </div>
+</div>
+<div class="wrap">
+  <header>
+    <h1>🕹️ てるやんチャレンジ</h1>
+    <div class="hud">
+      <span id="weatherBadge">☀️ 晴れ</span>
+      <span>SCORE <b id="scoreVal">0</b></span>
+      <span>BEST <b id="bestVal">0</b></span>
+    </div>
+  </header>
+
+  <div class="char-row" id="charRow">
+    <button class="char-btn active" onclick="pickChar('teruyan', this)"><img src="img/teruyan.png" alt="">てるやん</button>
+    <button class="char-btn" onclick="pickChar('ameyan', this)"><img src="img/ameyan.png" alt="">あめやん</button>
+    <button class="char-btn" onclick="pickChar('hareyan', this)"><img src="img/hareyan.png" alt="">はれやん</button>
+    <button class="char-btn" onclick="pickChar('sumayan', this)"><img src="img/sumayan.png" alt="">すまやん</button>
+  </div>
+  <div class="trait" id="charTrait">☀️ てるやん：バランス型（太陽チャームで +80点！）</div>
+
+  <div class="game-box" id="gameBox">
+    <canvas id="cv" width="760" height="420"></canvas>
+    <div class="overlay" id="overlay">
+      <h2 id="ovTitle">エンドレス・水上アスレチック！</h2>
+      <p id="ovSub">タップで2段ジャンプ！晴れ・雨・雪・雷と天気が変わりながら進むよ！</p>
+      <div class="btn-group">
+        <button class="play-btn" id="startBtn" onclick="startGame()">スタート！</button>
+      </div>
+    </div>
+  </div>
+  <div class="hint">画面どこでもタップ（PCはSpace）でジャンプ！自己ベストはこの端末に保存されます</div>
+</div>
+
+<script>
+const PASS_HASH = "a74b65b97e8662ae548d123edb6947840e2fea8e1b7e8f37ae51eba26a8152ef";
+let gateUnlocked = false;
+async function sha256Hex(str) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+function unlockGate() {
+  gateUnlocked = true;
+  document.getElementById("gate").classList.add("hidden");
+}
+async function checkGate() {
+  const val = (document.getElementById("gateInput").value || "").trim();
+  if (!val) { document.getElementById("gateErr").textContent = "合言葉を入力してください"; return; }
+  const h = await sha256Hex(val);
+  if (h === PASS_HASH) {
+    try { localStorage.setItem("teruyan_gate_hash", PASS_HASH); } catch (e) {}
+    document.getElementById("gateErr").textContent = "";
+    unlockGate();
+  } else {
+    document.getElementById("gateErr").textContent = "合言葉がちがいます";
+  }
+}
+document.getElementById("gateInput").addEventListener("keydown", e => {
+  if (e.key === "Enter") checkGate();
+});
+try {
+  if (localStorage.getItem("teruyan_gate_hash") === PASS_HASH) unlockGate();
+} catch (e) {}
+
+const cv = document.getElementById("cv");
+const ctx = cv.getContext("2d");
+const W = 760, H = 420, WATER_Y = 374;
+
+const sprites = {};
+["teruyan", "ameyan", "hareyan", "sumayan", "takeshi"].forEach(n => {
+  const img = new Image();
+  img.src = `img/${n}.png`;
+  sprites[n] = img;
+});
+
+const CHAR_STATS = {
+  teruyan: { name: "てるやん", speedMul: 1.0,  jump1: -12.0, jump2: -10.5, gravity: 0.54, scoreMul: 1.0, sunBonus: 80, label: "☀️ てるやん：バランス型（太陽チャームで +80点！）" },
+  ameyan:  { name: "あめやん", speedMul: 0.96, jump1: -11.4, jump2: -10.2, gravity: 0.42, scoreMul: 1.0, sunBonus: 50, label: "💧 あめやん：ふわっと滞空（落下がゆっくりで超安定）" },
+  hareyan: { name: "はれやん", speedMul: 1.0,  jump1: -13.6, jump2: -11.8, gravity: 0.56, scoreMul: 1.0, sunBonus: 50, label: "🌞 はれやん：大ジャンプ（一番高く跳べて上空ルート向き）" },
+  sumayan: { name: "すまやん", speedMul: 3.0,  jump1: -12.4, jump2: -10.8, gravity: 0.62, scoreMul: 1.5, sunBonus: 50, label: "📱 すまやん：本当に爆速3倍＆スコア1.5倍（残像ダッシュ！）" }
+};
+
+const WEATHERS = [
+  { id: "sunny",   name: "☀️ 晴れ",   sky1: "#0ea5e9", sky2: "#bae6fd", msg: "☀️ ぽかぽか晴れ！" },
+  { id: "rain",    name: "🌧️ 雨",     sky1: "#334155", sky2: "#64748b", msg: "🌧️ 雨が降ってきた！" },
+  { id: "snow",    name: "❄️ 雪",     sky1: "#475569", sky2: "#cbd5e1", msg: "❄️ 雪が降ってきた！" },
+  { id: "thunder", name: "⚡ 雷",     sky1: "#1e1b4b", sky2: "#4c1d95", msg: "⚡ 雷雲だ！落雷に注意！" }
+];
+
+let charId = "teruyan";
+let state = "ready";
+let score = 0;
+let combo = 0;
+let best = 0;
+try { best = Number(localStorage.getItem("teruyan_endless_best") || 0); } catch (e) {}
+document.getElementById("bestVal").textContent = best;
+
+let frame = 0;
+let weatherIdx = 0;
+let weatherBanner = { text: "", timer: 0 };
+let flashAlpha = 0;
+let player = { x: 120, y: 240, vy: 0, w: 44, h: 50, jumps: 0, onGround: false, coyote: 0 };
+let platforms = [];
+let lasers = [];
+let coins = [];
+let bolts = [];
+let takeshis = [];
+let weatherDrops = [];
+let floatTexts = [];
+let nextSpawnX = 0;
+let lastY = 275;
+
+function initDrops() {
+  weatherDrops = [];
+  for (let i = 0; i < 65; i++) {
+    weatherDrops.push({
+      x: Math.random() * W,
+      y: Math.random() * WATER_Y,
+      s: 3 + Math.random() * 5,
+      r: 1.5 + Math.random() * 2.5
+    });
+  }
+}
+initDrops();
+
+function beep(freq, dur) {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!window._ac) window._ac = new AC();
+    const o = window._ac.createOscillator();
+    const g = window._ac.createGain();
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0.06, window._ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, window._ac.currentTime + dur);
+    o.connect(g); g.connect(window._ac.destination);
+    o.start(); o.stop(window._ac.currentTime + dur);
+  } catch (e) {}
+}
+
+function pickChar(id, btn) {
+  if (state === "play") return;
+  charId = id;
+  document.querySelectorAll(".char-btn").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  document.getElementById("charTrait").textContent = CHAR_STATS[id].label;
+  draw();
+}
+
+function shareOnX() {
+  const cName = CHAR_STATS[charId].name;
+  const pageUrl = window.location.href.split("#")[0];
+  const text = `てるやんチャレンジ（${cName}）で ${score} 点とった！ #てるやんチャレンジ`;
+  const intent = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(pageUrl)}`;
+  window.open(intent, "_blank", "noopener,noreferrer");
+}
+
+function spawnSegment() {
+  const diff = Math.min(1, score / 8000);
+  const gap = 50 + Math.random() * (40 + diff * 35);
+  const x = nextSpawnX + gap;
+  const roll = Math.random();
+
+  let w = 185 + Math.random() * 110 - diff * 50;
+  w = Math.max(120, w);
+  if (charId === "sumayan") w += 70;
+  const dy = (Math.random() - 0.5) * 85;
+  let y = Math.max(195, Math.min(315, lastY + dy));
+  lastY = y;
+
+  let kind = "solid";
+  let col = "#22c55e";
+
+  if (roll < 0.18) {
+    kind = "bounce";
+    col = "#eab308";
+    w = 125;
+    y = Math.max(265, Math.min(315, y));
+    lastY = y;
+  } else if (score > 300 && roll < 0.35) {
+    kind = "moveY";
+    col = "#f59e0b";
+    w = 140;
+  } else if (score > 600 && roll < 0.50) {
+    kind = "fade";
+    col = "#a855f7";
+    w = 135;
+  }
+
+  platforms.push({ x, y, baseY: y, w, h: 22, kind, col, timer: 0, gone: false, phase: Math.random() * 6 });
+
+  if (kind === "bounce") {
+    for (let i = 0; i < 4; i++) {
+      coins.push({ x: x + 45 + i * 44, y: 125 + Math.sin(i * 0.7) * 18, r: 13, sun: i === 3 });
+    }
+  } else if (Math.random() > 0.2) {
+    const cnt = 2 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < cnt; i++) {
+      coins.push({ x: x + 36 + i * 38, y: y - 42 - (i % 2) * 14, r: 12, sun: Math.random() > 0.75 });
+    }
+  }
+
+  if (score >= 600 && kind === "solid" && w >= 170 && Math.random() < 0.30 + diff * 0.25) {
+    lasers.push({ x: x + w * 0.55, y: y - 48, w: 10, h: 48, blink: Math.random() > 0.35, period: 95 });
+  } else if (score >= 200 && kind === "solid" && w >= 150 && Math.random() < 0.38 + diff * 0.2) {
+    takeshis.push({ x: x + w * 0.62, y: y - 54, w: 42, h: 54, vx: -0.9, vy: 0, stomped: false, rot: 0 });
+  }
+
+  nextSpawnX = x + w;
+}
+
+function startGame() {
+  if (!gateUnlocked) return;
+  state = "play";
+  document.getElementById("charRow").classList.add("locked");
+  score = 0;
+  combo = 0;
+  frame = 0;
+  weatherIdx = 0;
+  weatherBanner = { text: WEATHERS[0].msg, timer: 90 };
+  document.getElementById("weatherBadge").textContent = WEATHERS[0].name;
+  flashAlpha = 0;
+  lastY = 275;
+  player = { x: 120, y: 240, vy: 0, w: 44, h: 50, jumps: 0, onGround: false, coyote: 0 };
+  platforms = [
+    { x: 20, y: 300, baseY: 300, w: 380, h: 24, kind: "solid", col: "#22c55e", timer: 0, gone: false, phase: 0 },
+    { x: 455, y: 275, baseY: 275, w: 200, h: 22, kind: "solid", col: "#4ade80", timer: 0, gone: false, phase: 0 }
+  ];
+  lasers = [];
+  bolts = [];
+  takeshis = [];
+  coins = [{ x: 510, y: 230, r: 12, sun: false }, { x: 555, y: 230, r: 12, sun: true }];
+  floatTexts = [];
+  nextSpawnX = 655;
+  while (nextSpawnX < W + 400) spawnSegment();
+
+  document.getElementById("scoreVal").textContent = 0;
+  document.getElementById("overlay").classList.add("hidden");
+  beep(520, 0.08);
+  loop();
+}
+
+function doJump() {
+  if (state !== "play") return;
+  const st = CHAR_STATS[charId];
+  const canFirst = player.onGround || player.coyote > 0;
+  if (canFirst && player.jumps === 0) {
+    player.vy = st.jump1;
+    player.jumps = 1;
+    player.onGround = false;
+    player.coyote = 0;
+    beep(640, 0.08);
+  } else if (player.jumps < 2) {
+    player.vy = st.jump2;
+    player.jumps = 2;
+    player.onGround = false;
+    beep(880, 0.08);
+  }
+}
+
+document.getElementById("gameBox").addEventListener("pointerdown", e => {
+  if (e.target.tagName === "BUTTON") return;
+  doJump();
+});
+window.addEventListener("keydown", e => {
+  if (e.code === "Space" || e.code === "ArrowUp") {
+    e.preventDefault();
+    if (state === "play") { if (!e.repeat) doJump(); }
+    else startGame();
+  }
+});
+
+function addScore(pts, x, y, label) {
+  const st = CHAR_STATS[charId];
+  const finalPts = Math.round(pts * st.scoreMul);
+  score += finalPts;
+  document.getElementById("scoreVal").textContent = score;
+  if (label) {
+    floatTexts.push({ x, y, text: label + " +" + finalPts, life: 28 });
+  }
+}
+
+function update() {
+  frame++;
+  const st = CHAR_STATS[charId];
+  const spd = (3.1 + Math.min(4.7, score / 2200)) * st.speedMul;
+
+  if (frame % 14 === 0) addScore(2);
+
+  const nextWeather = Math.floor(frame / 840) % WEATHERS.length;
+  if (nextWeather !== weatherIdx) {
+    weatherIdx = nextWeather;
+    weatherBanner = { text: WEATHERS[weatherIdx].msg, timer: 110 };
+    document.getElementById("weatherBadge").textContent = WEATHERS[weatherIdx].name;
+    beep(720, 0.12);
+  }
+  if (weatherBanner.timer > 0) weatherBanner.timer--;
+  if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - 0.04);
+
+  const curW = WEATHERS[weatherIdx].id;
+  weatherDrops.forEach(d => {
+    if (curW === "rain" || curW === "thunder") {
+      d.y += d.s * 2.2;
+      d.x -= 2.2;
+    } else if (curW === "snow") {
+      d.y += d.s * 0.45;
+      d.x += Math.sin(frame * 0.03 + d.y * 0.05) * 0.8 - 0.6;
+    }
+    if (d.y > WATER_Y) { d.y = -10; d.x = Math.random() * W; }
+    if (d.x < 0) d.x = W;
+    if (d.x > W) d.x = 0;
+  });
+
+  if (curW === "thunder" && frame % 165 === 0) {
+    bolts.push({ x: player.x + 150 + Math.random() * 140, warn: 65, strike: 16 });
+  }
+  for (let i = bolts.length - 1; i >= 0; i--) {
+    const b = bolts[i];
+    b.x -= spd * 0.4;
+    if (b.warn > 0) {
+      b.warn--;
+      if (b.warn === 0) { flashAlpha = 0.55; beep(180, 0.15); }
+    } else {
+      b.strike--;
+      if (Math.abs((player.x + player.w/2) - b.x) < 20) {
+        gameOver("落雷に当たった！");
+        return;
+      }
+      if (b.strike <= 0) bolts.splice(i, 1);
+    }
+  }
+
+  for (let i = platforms.length - 1; i >= 0; i--) {
+    const p = platforms[i];
+    p.x -= spd;
+    if (p.kind === "moveY") {
+      p.y = p.baseY + Math.sin(frame * 0.04 + p.phase) * 26;
+    } else if (p.kind === "fade" && p.timer > 0) {
+      p.timer++;
+      if (p.timer > 70) p.gone = true;
+    }
+    if (p.x + p.w < -120) platforms.splice(i, 1);
+  }
+  nextSpawnX -= spd;
+  while (nextSpawnX < W + 350) spawnSegment();
+
+  const prevBottom = player.y + player.h;
+  if (player.onGround) player.coyote = 7;
+  else if (player.coyote > 0) player.coyote--;
+
+  player.vy += st.gravity;
+  const maxFall = charId === "ameyan" ? 7.6 : 12;
+  if (player.vy > maxFall) player.vy = maxFall;
+  player.y += player.vy;
+  player.onGround = false;
+
+  for (const p of platforms) {
+    if (p.gone) continue;
+    const withinX = player.x + player.w - 8 > p.x && player.x + 8 < p.x + p.w;
+    if (withinX && player.vy >= 0 && prevBottom <= p.y + 12 && player.y + player.h >= p.y) {
+      player.y = p.y - player.h;
+      player.vy = 0;
+      player.onGround = true;
+      player.jumps = 0;
+      if (p.kind === "bounce") {
+        player.vy = -16.0;
+        player.onGround = false;
+        player.jumps = 1;
+        beep(960, 0.12);
+        addScore(15, player.x + 20, player.y, "JUMP!");
+      } else if (p.kind === "fade" && p.timer === 0) {
+        p.timer = 1;
+      }
+    }
+  }
+
+  for (let i = lasers.length - 1; i >= 0; i--) {
+    const l = lasers[i];
+    l.x -= spd;
+    if (l.x < -50) { lasers.splice(i, 1); continue; }
+    if (l.blink && (frame % l.period) > l.period * 0.55) continue;
+    if (player.x + 14 < l.x + l.w && player.x + player.w - 14 > l.x && player.y + 12 < l.y + l.h && player.y + player.h - 8 > l.y) {
+      gameOver("赤いレーザーにヒット！");
+      return;
+    }
+  }
+
+  for (let i = takeshis.length - 1; i >= 0; i--) {
+    const t = takeshis[i];
+    t.x -= spd;
+    if (t.stomped) {
+      t.y += t.vy; t.vy += 0.6; t.rot += 0.25;
+      if (t.y > H + 80) takeshis.splice(i, 1);
+      continue;
+    }
+    t.x += t.vx;
+    if (t.x < -60) { takeshis.splice(i, 1); continue; }
+
+    const hitX = player.x + player.w - 10 > t.x && player.x + 10 < t.x + t.w;
+    const hitY = player.y + player.h - 6 > t.y && player.y + 8 < t.y + t.h;
+    if (hitX && hitY) {
+      if (player.vy > 0 && (player.y + player.h - player.vy) <= t.y + 18) {
+        t.stomped = true;
+        t.vy = -8;
+        player.vy = -10.5;
+        player.jumps = 1;
+        beep(980, 0.12);
+        addScore(120, t.x + t.w/2, t.y, "たけし撃退！");
+      } else {
+        gameOver("たけしに邪魔された！");
+        return;
+      }
+    }
+  }
+
+  for (let i = coins.length - 1; i >= 0; i--) {
+    const c = coins[i];
+    c.x -= spd;
+    const dx = (player.x + player.w/2) - c.x;
+    const dy = (player.y + player.h/2) - c.y;
+    if (dx*dx + dy*dy < 960) {
+      combo++;
+      const pts = (c.sun ? st.sunBonus : 25) + Math.min(50, combo * 3);
+      addScore(pts, c.x, c.y - 10, c.sun ? "☀" : "★");
+      beep(c.sun ? 1050 : 780, 0.08);
+      coins.splice(i, 1);
+      continue;
+    }
+    if (c.x < -40) { coins.splice(i, 1); combo = 0; }
+  }
+
+  if (player.y + player.h > WATER_Y + 14) {
+    gameOver("海にドボン！");
+    return;
+  }
+
+  for (let i = floatTexts.length - 1; i >= 0; i--) {
+    floatTexts[i].y -= 1.2;
+    floatTexts[i].life--;
+    if (floatTexts[i].life <= 0) floatTexts.splice(i, 1);
+  }
+}
+
+function gameOver(reason) {
+  state = "over";
+  document.getElementById("charRow").classList.remove("locked");
+  beep(200, 0.24);
+  const isNewBest = score > best;
+  if (isNewBest) {
+    best = score;
+    try { localStorage.setItem("teruyan_endless_best", String(best)); } catch (e) {}
+    document.getElementById("bestVal").textContent = best;
+  }
+  document.getElementById("ovTitle").textContent = `スコア ${score} 点！`;
+  document.getElementById("ovSub").textContent = `${reason} ` + (isNewBest ? "🎉 自己ベスト更新！" : `（ベスト: ${best}点）`);
+  document.getElementById("startBtn").textContent = "もう一回！";
+  document.getElementById("overlay").classList.remove("hidden");
+}
+
+function draw() {
+  const wInfo = WEATHERS[weatherIdx];
+  const g = ctx.createLinearGradient(0, 0, 0, WATER_Y);
+  g.addColorStop(0, wInfo.sky1);
+  g.addColorStop(1, wInfo.sky2);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, WATER_Y);
+
+  ctx.fillStyle = wInfo.id === "sunny" ? "rgba(255,255,255,0.8)" : "rgba(203,213,225,0.45)";
+  for (let i = 0; i < 5; i++) {
+    const cx = ((i * 210 - frame * 0.7) % (W + 140) + W + 140) % (W + 140) - 70;
+    const cy = 50 + (i % 3) * 32;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 24, 0, Math.PI*2);
+    ctx.arc(cx+20, cy+4, 18, 0, Math.PI*2);
+    ctx.arc(cx-20, cy+6, 16, 0, Math.PI*2);
+    ctx.fill();
+  }
+
+  platforms.forEach(p => {
+    if (p.gone) return;
+    if (p.kind === "fade" && p.timer > 0 && Math.floor(p.timer / 4) % 2 === 0) ctx.globalAlpha = 0.4;
+    ctx.fillStyle = p.col;
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+    ctx.fillStyle = wInfo.id === "snow" ? "#ffffff" : "rgba(255,255,255,0.28)";
+    if (wInfo.id === "snow") {
+      ctx.fillRect(p.x, p.y, p.w, 6);
+    } else {
+      for (let sx = p.x + 8; sx < p.x + p.w - 10; sx += 18) ctx.fillRect(sx, p.y - 4, 10, 4);
+    }
+    ctx.strokeStyle = "rgba(0,0,0,0.22)"; ctx.lineWidth = 2; ctx.strokeRect(p.x, p.y, p.w, p.h);
+    ctx.globalAlpha = 1;
+    if (p.kind === "bounce") {
+      ctx.fillStyle = "#111"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("JUMP!", p.x + p.w/2, p.y + 15);
+    }
+  });
+
+  lasers.forEach(l => {
+    if (l.blink && (frame % l.period) > l.period * 0.55) {
+      ctx.strokeStyle = "rgba(239,68,68,0.28)"; ctx.setLineDash([4,4]);
+      ctx.strokeRect(l.x, l.y, l.w, l.h); ctx.setLineDash([]);
+      return;
+    }
+    ctx.fillStyle = "#ef4444"; ctx.fillRect(l.x, l.y, l.w, l.h);
+    ctx.fillStyle = "#fca5a5"; ctx.fillRect(l.x + 3, l.y, 4, l.h);
+  });
+
+  bolts.forEach(b => {
+    if (b.warn > 0) {
+      ctx.strokeStyle = (Math.floor(b.warn / 5) % 2 === 0) ? "rgba(250,204,21,0.85)" : "rgba(250,204,21,0.25)";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath(); ctx.moveTo(b.x, 0); ctx.lineTo(b.x, WATER_Y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#facc15"; ctx.font = "bold 16px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("⚡", b.x, 36);
+    } else {
+      ctx.strokeStyle = "#fef08a"; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.moveTo(b.x, 0); ctx.lineTo(b.x - 12, 120); ctx.lineTo(b.x + 12, 240); ctx.lineTo(b.x, WATER_Y); ctx.stroke();
+    }
+  });
+
+  coins.forEach(c => {
+    ctx.fillStyle = c.sun ? "#f59e0b" : "#fde047";
+    ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = "#b45309"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(c.sun ? "☀" : "★", c.x, c.y + 4);
+  });
+
+  takeshis.forEach(t => {
+    const spT = sprites.takeshi;
+    if (!spT || !spT.complete) return;
+    ctx.save();
+    ctx.translate(t.x + t.w/2, t.y + t.h/2);
+    if (t.stomped) ctx.rotate(t.rot);
+    ctx.drawImage(spT, -t.w/2, -t.h/2, t.w, t.h);
+    ctx.restore();
+    if (!t.stomped) {
+      ctx.fillStyle = "#fff"; ctx.strokeStyle = "#111"; ctx.lineWidth = 2.5;
+      ctx.font = "bold 10px sans-serif"; ctx.textAlign = "center";
+      ctx.strokeText("たけし", t.x + t.w/2, t.y - 4);
+      ctx.fillText("たけし", t.x + t.w/2, t.y - 4);
+    }
+  });
+
+  const sp = sprites[charId];
+  if (charId === "sumayan" && state === "play") {
+    ctx.save();
+    ctx.globalAlpha = 0.28;
+    if (sp && sp.complete) {
+      ctx.drawImage(sp, player.x - 16, player.y, player.w, player.h);
+      ctx.globalAlpha = 0.14;
+      ctx.drawImage(sp, player.x - 32, player.y, player.w, player.h);
+    }
+    ctx.restore();
+  }
+  ctx.save();
+  ctx.translate(player.x + player.w/2, player.y + player.h/2);
+  if (!player.onGround) ctx.rotate(player.vy * 0.022);
+  if (sp && sp.complete) ctx.drawImage(sp, -player.w/2, -player.h/2, player.w, player.h);
+  ctx.restore();
+
+  if (wInfo.id === "rain" || wInfo.id === "thunder") {
+    ctx.strokeStyle = "rgba(186,230,253,0.65)";
+    ctx.lineWidth = 1.5;
+    weatherDrops.forEach(d => {
+      ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - 4, d.y + 12); ctx.stroke();
+    });
+  } else if (wInfo.id === "snow") {
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    weatherDrops.forEach(d => {
+      ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI*2); ctx.fill();
+    });
+  }
+
+  floatTexts.forEach(ft => {
+    ctx.fillStyle = "#fff";
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 3;
+    ctx.font = "bold 14px sans-serif";
+    ctx.textAlign = "center";
+    ctx.strokeText(ft.text, ft.x, ft.y);
+    ctx.fillText(ft.text, ft.x, ft.y);
+  });
+
+  if (weatherBanner.timer > 0) {
+    ctx.fillStyle = "rgba(15,23,42,0.72)";
+    ctx.beginPath(); ctx.roundRect(W/2 - 130, 18, 260, 34, 17); ctx.fill();
+    ctx.fillStyle = "#fbbf24"; ctx.font = "bold 15px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(weatherBanner.text, W/2, 40);
+  }
+
+  if (flashAlpha > 0) {
+    ctx.fillStyle = `rgba(255,255,255,${flashAlpha})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  ctx.fillStyle = "#0284c7";
+  ctx.fillRect(0, WATER_Y, W, H - WATER_Y);
+  ctx.fillStyle = "#38bdf8";
+  for (let wx = -20; wx < W + 20; wx += 28) {
+    const wy = WATER_Y + Math.sin(frame * 0.08 + wx * 0.05) * 3;
+    ctx.fillRect(wx, wy, 18, 4);
+  }
+}
+
+function loop() {
+  if (state !== "play") return;
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+sprites.teruyan.onload = () => { if (state === "ready") draw(); };
+setTimeout(() => { if (state === "ready") draw(); }, 250);
+</script>
+</body>
+</html>

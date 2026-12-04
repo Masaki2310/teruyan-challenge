@@ -271,7 +271,7 @@
     <button class="char-btn" onclick="pickChar('hareyan', this)"><img src="img/hareyan.png" alt="">はれやん</button>
     <button class="char-btn" onclick="pickChar('sumayan', this)"><img src="img/sumayan.png" alt="">すまやん</button>
   </div>
-  <div class="trait" id="charTrait">☀️ てるやん：バランス型（太陽チャームで +80点！）</div>
+  <div class="trait" id="charTrait">☀️ てるやん：バランス型（ハート3個・太陽チャームで +80点！）</div>
 
   <div class="game-box" id="gameBox">
     <button class="fs-exit" onclick="toggleFs()">✕ 戻す</button>
@@ -321,6 +321,9 @@ const cv = document.getElementById("cv");
 const ctx = cv.getContext("2d");
 const W = 760, H = 420, WATER_Y = 374;
 
+// 速度：Web版の元の式の全体を1.4倍（開始直後 3.1→4.34、最高速 7.8→10.92 でどちらも約4割増し）
+const SPEED_BASE = 3.1, SPEED_RAMP = 4.7, SPEED_MUL = 1.4;
+
 const sprites = {};
 ["teruyan", "ameyan", "hareyan", "sumayan", "takeshi"].forEach(n => {
   const img = new Image();
@@ -329,17 +332,17 @@ const sprites = {};
 });
 
 const CHAR_STATS = {
-  teruyan: { name: "てるやん", speedMul: 1.0,  jump1: -12.0, jump2: -10.5, gravity: 0.54, scoreMul: 1.0, sunBonus: 80, label: "☀️ てるやん：バランス型（太陽チャームで +80点！）" },
-  ameyan:  { name: "あめやん", speedMul: 0.96, jump1: -11.4, jump2: -10.2, gravity: 0.42, scoreMul: 1.0, sunBonus: 50, label: "💧 あめやん：ふわっと滞空（落下がゆっくりで超安定）" },
-  hareyan: { name: "はれやん", speedMul: 1.0,  jump1: -13.6, jump2: -11.8, gravity: 0.56, scoreMul: 1.0, sunBonus: 50, label: "🌞 はれやん：大ジャンプ（一番高く跳べて上空ルート向き）" },
-  sumayan: { name: "すまやん", speedMul: 3.0,  jump1: -12.4, jump2: -10.8, gravity: 0.62, scoreMul: 1.5, sunBonus: 50, label: "📱 すまやん：本当に爆速3倍＆スコア1.5倍（残像ダッシュ！）" }
+  teruyan: { name: "てるやん", speedMul: 1.0,  jump1: -12.0, jump2: -10.5, gravity: 0.54, scoreMul: 1.0, sunBonus: 80, hearts: 3, label: "☀️ てるやん：バランス型（ハート3個・太陽チャームで +80点！）" },
+  ameyan:  { name: "あめやん", speedMul: 0.96, jump1: -11.4, jump2: -10.2, gravity: 0.42, scoreMul: 1.0, sunBonus: 50, hearts: 2, label: "💧 あめやん：ふわっと滞空（ハート2個・落下がゆっくりで超安定）" },
+  hareyan: { name: "はれやん", speedMul: 1.0,  jump1: -13.6, jump2: -11.8, gravity: 0.56, scoreMul: 1.0, sunBonus: 50, hearts: 2, label: "🌞 はれやん：大ジャンプ（ハート2個・一番高く跳べて上空ルート向き）" },
+  sumayan: { name: "すまやん", speedMul: 3.0,  jump1: -12.4, jump2: -10.8, gravity: 0.62, scoreMul: 1.5, sunBonus: 50, hearts: 1, label: "📱 すまやん：爆速＆スコア1.5倍（ハート1個・残像ダッシュ！）" }
 };
 
 const WEATHERS = [
   { id: "sunny",   name: "☀️ 晴れ",   sky1: "#0ea5e9", sky2: "#bae6fd", msg: "☀️ ぽかぽか晴れ！" },
   { id: "rain",    name: "🌧️ 雨",     sky1: "#334155", sky2: "#64748b", msg: "🌧️ 雨が降ってきた！" },
   { id: "snow",    name: "❄️ 雪",     sky1: "#475569", sky2: "#cbd5e1", msg: "❄️ 雪が降ってきた！" },
-  { id: "thunder", name: "⚡ 雷",     sky1: "#1e1b4b", sky2: "#4c1d95", msg: "⚡ 雷雲だ！落雷に注意！" }
+  { id: "thunder", name: "⚡ 雷",     sky1: "#1e1b4b", sky2: "#4c1d95", msg: "⚡ 雷はジャンプでかわせ！" }
 ];
 
 let charId = "teruyan";
@@ -354,14 +357,17 @@ let frame = 0;
 let weatherIdx = 0;
 let weatherBanner = { text: "", timer: 0 };
 let flashAlpha = 0;
-let player = { x: 120, y: 240, vy: 0, w: 44, h: 50, jumps: 0, onGround: false, coyote: 0 };
+let player = { x: 120, y: 240, vy: 0, w: 44, h: 50, jumps: 0, onGround: false, coyote: 0, hearts: 3, maxHearts: 3, hurtTimer: 0, magnet: 0, groundY: 275 };
 let platforms = [];
 let lasers = [];
 let coins = [];
 let bolts = [];
 let takeshis = [];
+let items = [];
 let weatherDrops = [];
 let floatTexts = [];
+let eventBanner = { text: "", timer: 0 };
+let eventState = { active: null, timer: 0, nextAt: 0, lastKind: null };
 let nextSpawnX = 0;
 let lastY = 275;
 
@@ -452,7 +458,14 @@ function spawnSegment() {
     w = 135;
   }
 
-  platforms.push({ x, y, baseY: y, w, h: 22, kind, col, timer: 0, gone: false, phase: Math.random() * 6 });
+  const p = { x, y, baseY: y, w, h: 22, kind, col, timer: 0, gone: false, phase: Math.random() * 6 };
+  platforms.push(p);
+
+  // アイテム（足場の上に低確率・同時最大2個）
+  if (items.length < 2 && kind !== "bounce" && Math.random() < 0.07) {
+    const itemKind = (player.hearts < player.maxHearts && Math.random() < 0.12) ? "heart" : "magnet";
+    items.push({ x: x + w * 0.5, y: y - 26, r: 12, kind: itemKind, ref: p, off: 26 });
+  }
 
   if (kind === "bounce") {
     for (let i = 0; i < 4; i++) {
@@ -468,10 +481,19 @@ function spawnSegment() {
   if (score >= 600 && kind === "solid" && w >= 170 && Math.random() < 0.30 + diff * 0.25) {
     lasers.push({ x: x + w * 0.55, y: y - 48, w: 10, h: 48, blink: Math.random() > 0.35, period: 95 });
   } else if (score >= 200 && kind === "solid" && w >= 150 && Math.random() < 0.38 + diff * 0.2) {
-    takeshis.push({ x: x + w * 0.62, y: y - 54, w: 42, h: 54, vx: -0.9, vy: 0, stomped: false, rot: 0 });
+    takeshis.push({ x: x + w * 0.62, y: y - 54, w: 42, h: 54, vx: -0.9, vy: 0, stomped: false, rot: 0, rush: false });
   }
 
   nextSpawnX = x + w;
+}
+
+function spawnMagnetItem() {
+  // コイン雨のときは磁石を必ず1個出す（同時最大2個を守るため、いっぱいなら古いものを消す）
+  while (items.length >= 2) items.shift();
+  const cands = platforms.filter(p => !p.gone && p.x > player.x + 100 && p.x < W - 30);
+  const p = cands.length ? cands[Math.floor(Math.random() * cands.length)] : platforms.find(pp => !pp.gone) || null;
+  if (p) items.push({ x: p.x + p.w * 0.5, y: p.y - 26, r: 12, kind: "magnet", ref: p, off: 26 });
+  else items.push({ x: player.x + 320, y: 220, r: 12, kind: "magnet", ref: null, off: 26 });
 }
 
 function startGame() {
@@ -483,10 +505,13 @@ function startGame() {
   frame = 0;
   weatherIdx = 0;
   weatherBanner = { text: WEATHERS[0].msg, timer: 90 };
+  eventBanner = { text: "", timer: 0 };
+  eventState = { active: null, timer: 0, nextAt: Math.round(60 * (8 + Math.random() * 5)), lastKind: null };
   document.getElementById("weatherBadge").textContent = WEATHERS[0].name;
   flashAlpha = 0;
   lastY = 275;
-  player = { x: 120, y: 240, vy: 0, w: 44, h: 50, jumps: 0, onGround: false, coyote: 0 };
+  const st0 = CHAR_STATS[charId];
+  player = { x: 120, y: 240, vy: 0, w: 44, h: 50, jumps: 0, onGround: false, coyote: 0, hearts: st0.hearts, maxHearts: st0.hearts, hurtTimer: 0, magnet: 0, groundY: 300 };
   platforms = [
     { x: 20, y: 300, baseY: 300, w: 380, h: 24, kind: "solid", col: "#22c55e", timer: 0, gone: false, phase: 0 },
     { x: 455, y: 275, baseY: 275, w: 200, h: 22, kind: "solid", col: "#4ade80", timer: 0, gone: false, phase: 0 }
@@ -494,6 +519,7 @@ function startGame() {
   lasers = [];
   bolts = [];
   takeshis = [];
+  items = [];
   coins = [{ x: 510, y: 230, r: 12, sun: false }, { x: 555, y: 230, r: 12, sun: true }];
   floatTexts = [];
   nextSpawnX = 655;
@@ -545,12 +571,30 @@ function addScore(pts, x, y, label) {
   }
 }
 
+// ハートを1個減らす。被弾直後1.5秒（90フレーム）は連続ヒット無効
+function damage(reason, x, y) {
+  if (player.hurtTimer > 0) return;
+  player.hearts--;
+  player.hurtTimer = 90;
+  beep(170, 0.2);
+  floatTexts.push({ x: x === undefined ? player.x + 22 : x, y: y === undefined ? player.y : y, text: "ハート-1", life: 32 });
+  if (player.hearts <= 0) {
+    player.hearts = 0;
+    gameOver(reason);
+  }
+}
+
 function update() {
   frame++;
   const st = CHAR_STATS[charId];
-  const spd = (3.1 + Math.min(4.7, score / 2200)) * st.speedMul;
+  const startSpd = SPEED_BASE * SPEED_MUL * st.speedMul;
+  const spd = (SPEED_BASE + Math.min(SPEED_RAMP, score / 2200)) * SPEED_MUL * st.speedMul;
 
-  if (frame % 14 === 0) addScore(2);
+  if (player.hurtTimer > 0) player.hurtTimer--;
+  if (player.magnet > 0) player.magnet--;
+
+  // 基礎点は速度に連動（速くなるほど時間点も増える）／addScore内でscoreMulが掛かる
+  if (frame % 14 === 0) addScore(2 * (spd / startSpd));
 
   const nextWeather = Math.floor(frame / 840) % WEATHERS.length;
   if (nextWeather !== weatherIdx) {
@@ -587,12 +631,40 @@ function update() {
       if (b.warn === 0) { flashAlpha = 0.45; beep(180, 0.14); }
     } else {
       b.strike--;
-      if (Math.abs((player.x + player.w/2) - b.x) < 14) {
-        gameOver("落雷に当たった！");
-        return;
+      // 足場に立っているときだけ当たる（ジャンプでかわせる）
+      if (player.onGround && Math.abs((player.x + player.w/2) - b.x) < 14) {
+        damage("落雷に当たった！", b.x, player.y);
+        if (state !== "play") return;
       }
       if (b.strike <= 0) bolts.splice(i, 1);
     }
+  }
+
+  // イベント（コイン雨／たけしラッシュ）
+  if (eventBanner.timer > 0) eventBanner.timer--;
+  if (eventState.active) {
+    eventState.timer--;
+    if (eventState.timer <= 0) {
+      eventState.active = null;
+      eventState.nextAt = frame + Math.round(60 * (15 + Math.random() * 10));
+    }
+  } else if (frame >= eventState.nextAt && score >= 150) {
+    const kind = eventState.lastKind
+      ? (eventState.lastKind === "rain" ? "rush" : "rain")
+      : (Math.random() < 0.5 ? "rain" : "rush");
+    eventState.active = kind;
+    eventState.timer = 300;
+    eventState.lastKind = kind;
+    eventBanner = { text: kind === "rain" ? "コイン雨！つかめー！" : "たけしラッシュ！踏めー！", timer: 300 };
+    beep(880, 0.14);
+    if (kind === "rain") spawnMagnetItem();
+  }
+  if (eventState.active === "rain" && frame % 8 === 0) {
+    coins.push({ x: Math.random() * (W + 120) - 40, y: -20, r: 12, sun: Math.random() > 0.84, vy: 2.3 + Math.random() * 1.5, rain: true });
+  }
+  if (eventState.active === "rush" && frame % 40 === 0) {
+    const gy = player.groundY || 300;
+    takeshis.push({ x: W + 30, y: gy - 54, w: 42, h: 54, vx: -0.45, vy: 0, stomped: false, rot: 0, rush: true });
   }
 
   for (let i = platforms.length - 1; i >= 0; i--) {
@@ -627,6 +699,7 @@ function update() {
       player.vy = 0;
       player.onGround = true;
       player.jumps = 0;
+      player.groundY = p.y;
       if (p.kind === "bounce") {
         player.vy = -16.0;
         player.onGround = false;
@@ -639,14 +712,38 @@ function update() {
     }
   }
 
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    it.x -= spd;
+    if (it.ref) {
+      if (it.ref.gone) { items.splice(i, 1); continue; }
+      it.y = it.ref.y - it.off;
+    }
+    if (it.x < -40) { items.splice(i, 1); continue; }
+    const dx = (player.x + player.w/2) - it.x;
+    const dy = (player.y + player.h/2) - it.y;
+    if (dx*dx + dy*dy < 26*26) {
+      if (it.kind === "magnet") {
+        player.magnet = 120;
+        beep(1150, 0.12);
+        floatTexts.push({ x: it.x, y: it.y - 12, text: "🧲 コイン磁石！", life: 34 });
+      } else {
+        player.hearts = Math.min(player.maxHearts, player.hearts + 1);
+        beep(920, 0.14);
+        floatTexts.push({ x: it.x, y: it.y - 12, text: "ハート回復！", life: 34 });
+      }
+      items.splice(i, 1);
+    }
+  }
+
   for (let i = lasers.length - 1; i >= 0; i--) {
     const l = lasers[i];
     l.x -= spd;
     if (l.x < -50) { lasers.splice(i, 1); continue; }
     if (l.blink && (frame % l.period) > l.period * 0.55) continue;
     if (player.x + 14 < l.x + l.w && player.x + player.w - 14 > l.x && player.y + 12 < l.y + l.h && player.y + player.h - 8 > l.y) {
-      gameOver("赤いレーザーにヒット！");
-      return;
+      damage("赤いレーザーにヒット！", l.x, player.y);
+      if (state !== "play") return;
     }
   }
 
@@ -664,25 +761,44 @@ function update() {
     const hitX = player.x + player.w - 10 > t.x && player.x + 10 < t.x + t.w;
     const hitY = player.y + player.h - 6 > t.y && player.y + 8 < t.y + t.h;
     if (hitX && hitY) {
-      if (player.vy > 0 && (player.y + player.h - player.vy) <= t.y + 18) {
+      // たけしラッシュ中は「ボーナスステージ」：踏み判定が甘く、横からはすり抜け
+      const canStomp = t.rush
+        ? (player.vy > -4.5 && player.y + player.h <= t.y + t.h * 0.72)
+        : (player.vy > 0 && (player.y + player.h - player.vy) <= t.y + 18);
+      if (canStomp) {
         t.stomped = true;
         t.vy = -8;
         player.vy = -10.5;
         player.jumps = 1;
         beep(980, 0.12);
-        addScore(120, t.x + t.w/2, t.y, "たけし撃退！");
-      } else {
-        gameOver("たけしに邪魔された！");
-        return;
+        addScore(t.rush ? 500 : 300, t.x + t.w/2, t.y, "たけし撃退！");
+      } else if (!t.rush) {
+        damage("たけしに邪魔された！", t.x + t.w/2, t.y);
+        if (state !== "play") return;
       }
     }
   }
 
   for (let i = coins.length - 1; i >= 0; i--) {
     const c = coins[i];
-    c.x -= spd;
-    const dx = (player.x + player.w/2) - c.x;
-    const dy = (player.y + player.h/2) - c.y;
+    c.x -= c.rain ? spd * 0.6 : spd;
+    if (c.rain) {
+      c.y += c.vy;
+      if (c.y > WATER_Y - 6) { coins.splice(i, 1); continue; }
+    }
+    let dx = (player.x + player.w/2) - c.x;
+    let dy = (player.y + player.h/2) - c.y;
+    if (player.magnet > 0) {
+      const d2 = dx*dx + dy*dy;
+      if (d2 > 4 && d2 < 140*140) {
+        const d = Math.sqrt(d2);
+        const step = Math.min(13, d);
+        c.x += dx / d * step;
+        c.y += dy / d * step;
+        dx = (player.x + player.w/2) - c.x;
+        dy = (player.y + player.h/2) - c.y;
+      }
+    }
     if (dx*dx + dy*dy < 960) {
       combo++;
       const pts = (c.sun ? st.sunBonus : 25) + Math.min(50, combo * 3);
@@ -760,6 +876,29 @@ function draw() {
     }
   });
 
+  items.forEach(it => {
+    if (it.kind === "magnet") {
+      ctx.fillStyle = "#dc2626";
+      ctx.beginPath(); ctx.arc(it.x, it.y, it.r, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = "#7f1d1d"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(it.x, it.y + 1, it.r * 0.52, Math.PI, 0); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(it.x - it.r * 0.52, it.y + 1); ctx.lineTo(it.x - it.r * 0.52, it.y + 5); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(it.x + it.r * 0.52, it.y + 1); ctx.lineTo(it.x + it.r * 0.52, it.y + 5); ctx.stroke();
+    } else {
+      ctx.fillStyle = "#f472b6";
+      ctx.beginPath(); ctx.arc(it.x, it.y, it.r, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = "#9d174d"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      const hx = it.x, hy = it.y - 1, s = it.r * 0.62;
+      ctx.beginPath();
+      ctx.moveTo(hx, hy + s * 0.9);
+      ctx.bezierCurveTo(hx - s * 1.4, hy - s * 0.3, hx - s * 0.5, hy - s * 1.2, hx, hy - s * 0.35);
+      ctx.bezierCurveTo(hx + s * 0.5, hy - s * 1.2, hx + s * 1.4, hy - s * 0.3, hx, hy + s * 0.9);
+      ctx.fill();
+    }
+  });
+
   lasers.forEach(l => {
     if (l.blink && (frame % l.period) > l.period * 0.55) {
       ctx.strokeStyle = "rgba(239,68,68,0.28)"; ctx.setLineDash([4,4]);
@@ -823,6 +962,7 @@ function draw() {
   ctx.save();
   ctx.translate(player.x + player.w/2, player.y + player.h/2);
   if (!player.onGround) ctx.rotate(player.vy * 0.022);
+  if (player.hurtTimer > 0 && Math.floor(player.hurtTimer / 5) % 2 === 0) ctx.globalAlpha = 0.35;
   if (sp && sp.complete) ctx.drawImage(sp, -player.w/2, -player.h/2, player.w, player.h);
   ctx.restore();
 
@@ -849,11 +989,36 @@ function draw() {
     ctx.fillText(ft.text, ft.x, ft.y);
   });
 
+  // ハート（残りライフ）＝スコア表示の下に赤い四角で表示
+  if (player.maxHearts > 0) {
+    for (let i = 0; i < player.maxHearts; i++) {
+      const hx = W - 16 - (player.maxHearts - i) * 22;
+      if (i < player.hearts) {
+        ctx.fillStyle = "#ef4444";
+        ctx.fillRect(hx, 14, 18, 16);
+        ctx.strokeStyle = "rgba(15,23,42,0.55)"; ctx.lineWidth = 2;
+        ctx.strokeRect(hx, 14, 18, 16);
+      } else {
+        ctx.fillStyle = "rgba(15,23,42,0.32)";
+        ctx.fillRect(hx, 14, 18, 16);
+        ctx.strokeStyle = "rgba(255,255,255,0.35)"; ctx.lineWidth = 2;
+        ctx.strokeRect(hx, 14, 18, 16);
+      }
+    }
+  }
+
   if (weatherBanner.timer > 0) {
     ctx.fillStyle = "rgba(15,23,42,0.72)";
     ctx.beginPath(); ctx.roundRect(W/2 - 130, 18, 260, 34, 17); ctx.fill();
     ctx.fillStyle = "#fbbf24"; ctx.font = "bold 15px sans-serif"; ctx.textAlign = "center";
     ctx.fillText(weatherBanner.text, W/2, 40);
+  }
+
+  if (eventBanner.timer > 0) {
+    ctx.fillStyle = "rgba(153,27,27,0.82)";
+    ctx.beginPath(); ctx.roundRect(W/2 - 130, 58, 260, 34, 17); ctx.fill();
+    ctx.fillStyle = "#ffffff"; ctx.font = "bold 15px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(eventBanner.text, W/2, 80);
   }
 
   if (flashAlpha > 0) {
